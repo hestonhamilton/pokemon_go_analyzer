@@ -177,6 +177,18 @@ F1's calculated 1 HP after seven hits reproduces as a weak check.
 See the [turn report](../tests/fixtures/sim/battle_report.md) for source lines,
 parity coverage, fixture traces and assumptions. The calculator and CLI are unchanged.
 
+### Solo engine notes (2026-11-16)
+
+- **A new dataclass field changes `dataclasses.asdict` output** and breaks byte-pinned hash
+  fixtures. Omit the field from the output when it holds its historical default.
+- **`solo.supports()` falls back silently.** When it rejects a rule combination, the run goes
+  to the reference simulator. With stat stages that was about 28 times slower; widening the
+  accept-list brought it to about 1.04 times.
+- **Result metadata comes from at most four reference battles,** so ledger evidence must be
+  decidable from the supplied movesets when exact agreement with the reference is required.
+- **Shield policies that predict damage must use live stat stages.** `State` in `battle.py`
+  carries them for predictions made outside `_simulate`.
+
 ### Rocket rules
 
 Fixed-order teams of three are an estimate. Dated pauses use ledger k.
