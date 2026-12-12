@@ -2023,8 +2023,10 @@ def render_site(data_dir, type_icons=None, brand_assets=None, sprites=None):
                 ),
             )
         )
-        featured_pool.append((name, results))
-        del data, report, results, meta
+        # Keep only the story: holding results here kept every report in memory (pgo-urk).
+        if story := featured_counter([(name, results)]):
+            featured_pool.append(story)
+        del data, report, results, meta, rows
     for view, title in (("all", "All Rocket"), ("grunts", "Grunts"), ("leaders", "Leaders")):
         data = overall.get(view, {}) if not overall_reason else {}
         pages[f"list/{view}.html"] = document(
@@ -2072,7 +2074,7 @@ def render_site(data_dir, type_icons=None, brand_assets=None, sprites=None):
             screen_notes=screen_notes,
             grade_rows=grade_rows,
             method_sections=method_sections,
-            featured=featured_counter(featured_pool),
+            featured=min(featured_pool, key=lambda story: story[0] != "Giovanni", default=None),
             sprites=sprite_store,
             icons=icons,
         ),
