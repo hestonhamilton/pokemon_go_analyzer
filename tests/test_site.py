@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import subprocess
+import weakref
 from html import escape
 from html.parser import HTMLParser
 from pathlib import Path
@@ -2208,3 +2209,26 @@ def test_second_sets_switch_off_restores_one_row_per_species(reports, tmp_path, 
     monkeypatch.setattr(topn, "MOVESETS", 3)
     assert len(topn.pick_finalists(items, 1, orders=("speed",))) == 3
     assert "classList.contains('alt')" in site.filter_js()
+
+
+def test_each_report_is_released_before_the_next_is_read(reports, monkeypatch):
+    """The real reports need about 12 GB when held together; only one row of each may stay."""
+
+    class Row(dict):  # plain dicts cannot be weakly referenced
+        pass
+
+    seen, read_report = [], site.read_report
+
+    def tracked(root, entry, **kwargs):
+        for refs in seen:
+            assert sum(ref() is not None for ref in refs) <= 1
+        data, reason = read_report(root, entry, **kwargs)
+        finalists = data.get("character", {}).get("finalists", {})
+        for level, rows in finalists.items():
+            finalists[level] = [Row(row) for row in rows]
+        seen.append([weakref.ref(row) for rows in finalists.values() for row in rows])
+        return data, reason
+
+    monkeypatch.setattr(site, "read_report", tracked)
+    site.render_site(reports)
+    assert sum(len(refs) > 1 for refs in seen[:-1]) > 1
