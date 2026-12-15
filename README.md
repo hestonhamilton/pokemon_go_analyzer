@@ -1,14 +1,15 @@
 # pokemon_go_analyzer
 
-Explore active Team GO Rocket lineups and Pokebattler counter simulations, or tally the counters that appear most often across defenders.
+Explore active Team GO Rocket lineups, calculate matchups, simulate battles, and rank counters with topn or the generated site.
 
 Install with `uv sync`, then run:
 
 ```sh
 uv run pogo-analyzer lineups
-uv run pogo-analyzer counters --character 'Fire grunt' --slot 1 --top 10
-uv run pogo-analyzer counters --defender WEEZING_SHADOW_FORM --tier RAID_LEVEL_1 --format json
-uv run pogo-analyzer tally --character grunt --top 5
+uv run pogo-analyzer calc --help
+uv run pogo-analyzer sim --help
+uv run pogo-analyzer topn --help
+uv run pogo-analyzer site --help
 ```
 
 Character selectors match whole words or prefixes of at least 3 letters, e.g. `--character gio`.
@@ -21,13 +22,8 @@ Exit codes:
 - 4: request budget spent
 - 5: network or bad reply
 - 6: cache error
-- 7: no matching character
 
-Counter requests run sequentially at least two seconds apart, use a 24-hour cache (including missing IDs), a default budget of 80 network requests, and a descriptive User-Agent. Requests mirror the parameters of Pokebattler's default Rocket view; sorting happens locally, so there is one request per defender per slot setting per day whatever the sort. `--cache-dir` and `--max-requests` adjust the cache and counter request budget. Lineup sources have a separate cache.
-
-CSV output carries no credits line (it goes to stderr), so credit Pokebattler, WatWowMap event-info and PvPoke when sharing a saved CSV; `--credits-column` adds a `source` credit to every CSV or table row.
-
-Counter simulations: [Pokebattler](https://www.pokebattler.com), through its documented public API ([developer page](https://www.pokebattler.com/developers)); Pokebattler asks for attribution when results are published. Lineups: [WatWowMap event-info](https://github.com/WatWowMap/event-info) (MIT). Species data, and the simulator's damage formula, type chart and player CP multipliers, which are ported from it: [PvPoke](https://github.com/pvpoke/pvpoke) (MIT, copyright 2019 pvpoke; notice in `src/pogo_analyzer/sim/data/PVPoke-LICENSE`). See [docs/](docs/) for mechanics and source notes.
+Lineups: [WatWowMap event-info](https://github.com/WatWowMap/event-info) (MIT). Species data, and the simulator's damage formula, type chart and player CP multipliers, which are ported from it: [PvPoke](https://github.com/pvpoke/pvpoke) (MIT, copyright 2019 pvpoke; notice in `src/pogo_analyzer/sim/data/PVPoke-LICENSE`). See [docs/](docs/) for mechanics and source notes.
 
 ## Lineup calculator
 
@@ -43,7 +39,7 @@ uv run pogo-analyzer calc --defender snubbull --rank grunt --trainer-level 50 \
   --rcpm-table venonic-2023 --team team.json --format json
 ```
 
-Character matching works like `counters`. Rank is derived from the character: grunt 1, leader 1.05,
+Character selectors match whole words or prefixes of at least 3 letters. Rank is derived from the character: grunt 1, leader 1.05,
 Giovanni 1.15. Explicit defenders require `--rank grunt|leader|giovanni`; their rows leave `character` blank. Use base species: PvPoke `_shadow` and `_mega` IDs are refused on both sides. `--slot` restricts character
 pools; on an explicit defender it labels the row. `--trainer-level` is required. `--rcpm-table` defaults
 to `dec-2025`. Choices are published point tables: `venonic-2023`, `fugerappi-2023`,
