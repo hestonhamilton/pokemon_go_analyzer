@@ -422,6 +422,21 @@ A separate machine setup step runs a daily full run (overall included) with
 `--workers 12` at idle priority. This command installs no timer.
 The `sim` and `topn` defaults are unchanged.
 
+## Drift check for the pair screen
+
+Leader and Giovanni reports screen two-charged pairs on 32 sample lineups before full battles
+(see docs/teams-and-two-charged.md). To check that shortcut, battle every pair in full and compare
+the lists. The comparison only reports; it changes nothing.
+
+```sh
+uv run pogo-analyzer precompute --out full --character cliff --all-pairs --battle-date 2026-12-15
+uv run pogo-analyzer drift --screened reports --full full --out drift.json
+```
+
+`drift` compares each character and level present in both directories: top-10 and top-20
+membership, top-10 order and moveset picks, in both site orders. `"drift": true` means a list
+changed. Reports with different battle dates, eras or source hashes are marked not comparable.
+
 ## Static site (estimate)
 
 Render a precompute directory without running battles or fetching sources:
