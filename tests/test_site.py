@@ -930,7 +930,7 @@ def test_opening_swap_detail_and_old_reports(reports, tmp_path):
     change(reports, entry["file"], mutate)
     pages = build(reports, tmp_path / "new")
     assert (
-        "With an opening swap (Rocket frozen 7 turns): 80.0% win, ~30 s"
+        "With an opening swap (Rocket frozen 7 turns): 80.0% win, 60.00 turns (~30 s)"
         in pages[f"counters/{entry['slug']}.html"]
     )
     assert (

@@ -1185,7 +1185,10 @@ def counter_detail(row, data):
     swap = row.get("opening_swap")
     if swap:
         turns = swap.get("mean_turns")
-        time_text = seconds(turns) if turns is not None else "time not recorded"
+        # The detail table counts turns, the lists seconds: show both so either compares.
+        time_text = (
+            f"{turns:.2f} turns ({seconds(turns)})" if turns is not None else "time not recorded"
+        )
         body += (
             f"<p>With an opening swap (Rocket frozen {e(swap['switch_turns'])} turns): "
             f"{estimate(swap['win_rate'], percent=True)} win, {e(time_text)}</p>"
