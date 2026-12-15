@@ -27,11 +27,11 @@ def pools_for(lineup):
     return tuple((o,) for o in lineup)
 
 
-def test_opening_switch_uses_reference_engine():
+def test_opening_switch_supported():
     player = mon()
     pools = pools_for([winrate.Option(str(i), mon()) for i in range(3)])
     assert solo.supports((player,), pools)
-    assert not solo.supports((player,), pools, replace(DEFAULT_ROCKET_RULES, opening_switch=True))
+    assert solo.supports((player,), pools, replace(DEFAULT_ROCKET_RULES, opening_switch=True))
 
 
 def reference(team, lineup, **kwargs):
@@ -60,9 +60,12 @@ def builds():
 @pytest.mark.parametrize("rank", ["grunt", "leader", "giovanni"])
 @pytest.mark.parametrize("stamp", DATES)
 @pytest.mark.parametrize("override", [None, 1, 8, 20])
-def test_seeded_lineups(rank, stamp, override, builds):
+@pytest.mark.parametrize("opening_switch", [False, True])
+def test_seeded_lineups(rank, stamp, override, opening_switch, builds):
     rng = random.Random(20261114)
-    rules = replace(DEFAULT_ROCKET_RULES, pause_turns_override=override)
+    rules = replace(
+        DEFAULT_ROCKET_RULES, pause_turns_override=override, opening_switch=opening_switch
+    )
     options = [winrate.Option(c.species_id, replace(c.team[0], shadow=False)) for c in builds]
     pools = tuple(tuple(rng.sample(options, 4)) for _ in range(3))
     # Include multiple player charges, shadow damage, starting energy and attack ties.
@@ -79,8 +82,11 @@ def test_seeded_lineups(rank, stamp, override, builds):
 @pytest.mark.parametrize("rank", ["grunt", "leader", "giovanni"])
 @pytest.mark.parametrize("stamp", DATES)
 @pytest.mark.parametrize("override", [None, 6])
-def test_aggregate_exact(rank, stamp, override):
-    rules = replace(DEFAULT_ROCKET_RULES, pause_turns_override=override)
+@pytest.mark.parametrize("opening_switch", [False, True])
+def test_aggregate_exact(rank, stamp, override, opening_switch):
+    rules = replace(
+        DEFAULT_ROCKET_RULES, pause_turns_override=override, opening_switch=opening_switch
+    )
     player = mon(fast=replace(FAST, power=8, energy_gain=9), charged=(CHARGE,))
     # Unequal pool sizes and repeated species test the uniform species denominators.
     # Some reserves have no charges; both metadata variants must survive early KOs.
@@ -365,7 +371,6 @@ def test_simultaneous_charges_and_nullification(stamp, attack):
 
 RULE_CHANGES = dict(
     pauses=False,
-    opening_switch=True,
     pause_reading="cwizz1",
     pause_trigger="player_charged",
     faint_trigger="rocket_replacement",
@@ -384,7 +389,8 @@ def test_supports_and_fallback(monkeypatch):
     player = mon(hp=10)
     pools = ((winrate.Option("target", mon(hp=3)),),) * 3
     assert set(RULE_CHANGES) == {f.name for f in fields(DEFAULT_ROCKET_RULES)} - {
-        "pause_turns_override"
+        "pause_turns_override",
+        "opening_switch",
     }
     assert solo.supports((player,), pools, DEFAULT_ROCKET_RULES)
     for turn in range(1, 21):
@@ -513,7 +519,8 @@ def _fuzz_mon(rng, rocket, stat_stages=False):
 
 
 @pytest.mark.parametrize(("seed", "stat_stages"), [(1, False), (2, False), (3, False), (3, True)])
-def test_fuzz_random_pools_whole_aggregate(seed, stat_stages, monkeypatch):
+@pytest.mark.parametrize("opening_switch", [False, True])
+def test_fuzz_random_pools_whole_aggregate(seed, stat_stages, opening_switch, monkeypatch):
     """Random players and 1-3 option pools with duplicate combatants, so equal boundary
     states are also reached through distinct prefixes. Whole-dict ==, errors by message."""
     rng = random.Random(seed)
@@ -533,6 +540,7 @@ def test_fuzz_random_pools_whole_aggregate(seed, stat_stages, monkeypatch):
         stamp = rng.choice(dates)
         rules = replace(
             DEFAULT_ROCKET_RULES,
+            opening_switch=opening_switch,
             pause_turns_override=rng.choice([None, 1, 3, 20]),
             turn_rules=Rules(stat_stages=stat_stages),
         )

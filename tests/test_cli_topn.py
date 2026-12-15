@@ -100,7 +100,8 @@ def test_cli_k_limits_stage_two(cache, capsys, monkeypatch, k):
     for character in data["characters"]:
         for rows in character["finalists"].values():
             assert k <= len(rows) <= 2 * topn.MOVESETS * k
-    assert len(calls) == 3 * len(finalists(data))  # Era result plus two sensitivity passes.
+    # Era result, two pause-band passes and the opening-swap pass.
+    assert len(calls) == 4 * len(finalists(data))
     assert data["params"]["k"] == k
     assert data["params"]["levels"] == [40, 50]
     assert all(type(level) is float for level in data["params"]["levels"])
@@ -490,9 +491,10 @@ def test_overall_union_coverage_and_incomplete_grades(cache, capsys, monkeypatch
 
     monkeypatch.setattr(solo, "aggregate", counted)
     data = output(cache, capsys, ["--k", "1", "--level", "40"], all_characters=True)
-    # 5 finalist builds (3 metagross movesets, kirlia twice) x 3 passes, plus 7 overall-only
-    # results with no band (kirlia for the grunt, 3 metagross for each leader).
-    assert len(calls) == 22
+    # 5 finalist builds (3 metagross movesets, kirlia twice) x 4 passes (era, two band
+    # lengths, opening swap), plus 7 overall-only results with no band (kirlia for the grunt,
+    # 3 metagross for each leader).
+    assert len(calls) == 27
     coverage = data["overall"]["coverage"]
     assert coverage["characters_with_result"] == 3 and coverage["total"] == 4
     assert coverage["missing"] == [
