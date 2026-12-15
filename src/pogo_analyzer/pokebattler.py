@@ -1,4 +1,4 @@
-"""A small, sequential and cached client for Pokebattler's public API."""
+"""A small, sequential and cached JSON client."""
 
 import fcntl
 import hashlib
@@ -11,12 +11,11 @@ from contextlib import contextmanager
 from http.client import HTTPException
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from pogo_analyzer import __version__
 
-BASE_URL = "https://fight.pokebattler.com"
 USER_AGENT = (
     f"pokemon_go_analyzer/{__version__} (+https://github.com/hestonhamilton/pokemon_go_analyzer)"
 )
@@ -70,7 +69,7 @@ class UnexpectedStatus(Exception):
 class RateLimitedOrBlocked(Exception):
     """The server declined the request or is unavailable."""
 
-    def __init__(self, status: int, host="fight.pokebattler.com"):
+    def __init__(self, status: int, host):
         self.status = status
         self.host = host
         super().__init__(f"{host} returned HTTP {status}")
@@ -120,50 +119,6 @@ def _replace_json(path, value):
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)
-
-
-def build_rocket_url(
-    defender_id,
-    tier,
-    attacker_level,
-    *,
-    sort="POWER",
-    shield_strategy="SHIELD_1",
-    defender_shield_strategy="SHIELD_2",
-) -> str:
-    """Build a Rocket counters URL, rejecting unsupported request options."""
-    if tier not in {*(f"RAID_LEVEL_{n}" for n in range(1, 6)), "RAID_LEVEL_UNSET"}:
-        raise ValueError("invalid tier")
-    if type(attacker_level) is not int or attacker_level not in {20, 25, 30, 35, 40, 45, 50}:
-        raise ValueError("invalid attacker level")
-    if sort not in {"OVERALL", "POWER", "WIN", "TIME"}:
-        raise ValueError("invalid sort")
-    if shield_strategy not in {"SHIELD_0", "SHIELD_1", "SHIELD_2"}:
-        raise ValueError("invalid shield strategy")
-    if defender_shield_strategy not in {"SHIELD_0", "SHIELD_1", "SHIELD_2"}:
-        raise ValueError("invalid defender shield strategy")
-    query = urlencode(
-        {
-            "sort": sort,
-            "view": "GROUPED",
-            "shieldStrategy": shield_strategy,
-            "defenderShieldStrategy": defender_shield_strategy,
-            "meta": "DUAL_MOVE",
-            "aggregation": "AVERAGE",
-            "attackerTypes": "POKEMON_TYPE_ALL",
-            "dodgeStrategy": "DODGE_REACTION_TIME",
-            "includeLegendary": "true",
-            "includeMegas": "true",
-            "includeShadow": "true",
-            "numParty": "1",
-            "weatherCondition": "NO_WEATHER",
-        }
-    )
-    defender_id = defender_id.removesuffix("_SHADOW_FORM")
-    return (
-        f"{BASE_URL}/rocket/defenders/{quote(defender_id, safe='')}/levels/{tier}"
-        f"/attackers/levels/{attacker_level}?{query}"
-    )
 
 
 class PoliteClient:

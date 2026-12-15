@@ -5,7 +5,6 @@ from contextlib import contextmanager
 from email.message import Message
 from http.client import HTTPException, IncompleteRead
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlparse
 from urllib.request import HTTPHandler, build_opener
 from urllib.response import addinfourl
 
@@ -21,7 +20,6 @@ from pogo_analyzer.pokebattler import (
     PoliteClient,
     RateLimitedOrBlocked,
     UnexpectedStatus,
-    build_rocket_url,
 )
 
 
@@ -40,36 +38,6 @@ class FakeTime:
     def sleep(self, delay):
         self.sleeps.append(delay)
         self.now += delay
-
-
-def test_url():
-    url = build_rocket_url("INFERNAPE_SHADOW_FORM", "RAID_LEVEL_1", 40)
-    parsed = urlparse(url)
-    assert parsed.path == "/rocket/defenders/INFERNAPE/levels/RAID_LEVEL_1/attackers/levels/40"
-    assert parsed.query == (
-        "sort=POWER&view=GROUPED&shieldStrategy=SHIELD_1&defenderShieldStrategy=SHIELD_2"
-        "&meta=DUAL_MOVE&aggregation=AVERAGE&attackerTypes=POKEMON_TYPE_ALL"
-        "&dodgeStrategy=DODGE_REACTION_TIME&includeLegendary=true&includeMegas=true"
-        "&includeShadow=true&numParty=1&weatherCondition=NO_WEATHER"
-    )
-    assert "/INFERNAPE_SHADOW_FORM_EXTRA/" in build_rocket_url(
-        "INFERNAPE_SHADOW_FORM_EXTRA", "RAID_LEVEL_1", 40
-    )
-
-
-@pytest.mark.parametrize(
-    ("args", "kwargs"),
-    [
-        (("X", "RAID_LEVEL_6", 40), {}),
-        (("X", "RAID_LEVEL_1", 42), {}),
-        (("X", "RAID_LEVEL_1", 40), {"sort": "DODGE_100"}),
-        (("X", "RAID_LEVEL_1", 40), {"shield_strategy": "TOTAL_SHIELD"}),
-        (("X", "RAID_LEVEL_1", 40), {"defender_shield_strategy": "TOTAL_SHIELD"}),
-    ],
-)
-def test_invalid_url_options(args, kwargs):
-    with pytest.raises(ValueError):
-        build_rocket_url(*args, **kwargs)
 
 
 def test_cache_expiry_spacing_and_headers(tmp_path):
