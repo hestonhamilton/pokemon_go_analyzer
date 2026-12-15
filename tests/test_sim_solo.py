@@ -27,6 +27,13 @@ def pools_for(lineup):
     return tuple((o,) for o in lineup)
 
 
+def test_opening_switch_uses_reference_engine():
+    player = mon()
+    pools = pools_for([winrate.Option(str(i), mon()) for i in range(3)])
+    assert solo.supports((player,), pools)
+    assert not solo.supports((player,), pools, replace(DEFAULT_ROCKET_RULES, opening_switch=True))
+
+
 def reference(team, lineup, **kwargs):
     result = simulate_rocket(team, tuple(o.combatant for o in lineup), **kwargs)
     summary = winrate.battle_summary(result, team)
@@ -358,6 +365,7 @@ def test_simultaneous_charges_and_nullification(stamp, attack):
 
 RULE_CHANGES = dict(
     pauses=False,
+    opening_switch=True,
     pause_reading="cwizz1",
     pause_trigger="player_charged",
     faint_trigger="rocket_replacement",

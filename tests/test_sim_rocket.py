@@ -16,7 +16,13 @@ from pogo_analyzer.sim.battle import (
     simulate,
 )
 from pogo_analyzer.sim.calculator import Move
-from pogo_analyzer.sim.rocket import RocketRules, rocket_combatant, rule_data, simulate_rocket
+from pogo_analyzer.sim.rocket import (
+    RocketRules,
+    rocket_combatant,
+    rule_data,
+    rules_dict,
+    simulate_rocket,
+)
 from pogo_analyzer.sim.stats import rocket_stats
 from pogo_analyzer.sim.winrate import battle_summary
 
@@ -58,6 +64,7 @@ def test_default_fixture_output_only_adds_stat_stages_key():
         **battle_summary(default, [player]),
         "timeline": [asdict(t) for t in default.timeline],
     }
+    assert payload["rules"].pop("opening_switch") is False
     # Default-on adds the stat_stages key; this battle has no stat-changing moves.
     assert hashlib.sha256(json.dumps(payload, separators=(",", ":")).encode()).hexdigest() == (
         "c6185d31dc5786d5a8861df72ca9f25c56a05707385cbe4d4522152a467235eb"
@@ -70,10 +77,12 @@ def test_default_fixture_output_only_adds_stat_stages_key():
     disabled = simulate_rocket(
         [player], [rocket], battle_date=None, rules=RocketRules(turn_rules=Rules(stat_stages=False))
     )
-    assert payload == {
+    disabled_payload = {
         **battle_summary(disabled, [player]),
         "timeline": [asdict(t) for t in disabled.timeline],
     }
+    assert disabled_payload["rules"].pop("opening_switch") is False
+    assert payload == disabled_payload
 
 
 @pytest.mark.parametrize("turns,winner", [(6, "rocket"), (8, "player")])
@@ -172,6 +181,37 @@ def test_faint_pause(stamp, n):
     assert starts(result, 1) == [1, *range(n + 2, 17)]
     assert result.hp == ((99 - (15 - n),), (0, 85))
     assert result.timeline[0].pause_through == 1 + n
+
+
+@pytest.mark.parametrize("reading,n", [("9db", 9), ("cwizz1", 6)])
+@pytest.mark.parametrize("override", [None, 2])
+def test_opening_switch_pause(reading, n, override):
+    result = run(
+        turns=14, opening_switch=True, pause_reading=reading, pause_turns_override=override
+    )
+    # Both fast moves deal 1: Rocket hits on t1, player starts on t2;
+    # Rocket is blocked t2..t(1+N), and resumes on t(N+2).
+    assert result.timeline[0].core.damage == (0, 1)
+    assert starts(result, 0) == list(range(2, 15))
+    assert starts(result, 1) == [1, *range(n + 2, 15)]
+    assert all(row.pause_through == n + 1 for row in result.timeline)
+    assert any(e.row == "k" and "opening_switch:manual_switch" in e.option for e in result.evidence)
+    assert any("throwaway lead" in s for s in result.interpretations)
+    assert rules_dict(result.rules)["opening_switch"] is True
+
+
+def test_opening_switch_win_and_pauses_off():
+    # Each fast hit deals 1. Without a swap, 3 HP loses to 5 HP on t3;
+    # with it, Rocket hits t1 and the player hits t2..6, winning with 2 HP.
+    baseline = run(player=mon(3), rocket=mon(5))
+    swapped = run(player=mon(3), rocket=mon(5), opening_switch=True)
+    assert baseline.winner == "rocket" and baseline.turns_elapsed == 3
+    assert swapped.winner == "player" and swapped.turns_elapsed == 6
+    assert swapped.hp == ((2,), (0,))
+    no_pause = run(turns=4, opening_switch=True, pauses=False)
+    assert starts(no_pause, 0) == [2, 3, 4]
+    assert starts(no_pause, 1) == [1, 2, 3, 4]
+    assert all(row.pause_through == 0 for row in no_pause.timeline)
 
 
 def test_trigger_default_and_player_charged_option():
@@ -646,6 +686,7 @@ def test_metadata_dates_sources_and_stat_adapter():
         {"pause_trigger": "unknown"},
         {"faint_trigger": "unknown"},
         {"era_turn_rules": 1},
+        {"opening_switch": 1},
         {"rocket_charged": "sometimes"},
         {"rocket_charged_damage_scale": 0.5},
         {"player_shield_policy": "unknown"},

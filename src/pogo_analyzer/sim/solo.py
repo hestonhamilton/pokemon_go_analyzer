@@ -66,7 +66,8 @@ def supports(team, pools, rules=DEFAULT_ROCKET_RULES) -> bool:
     Multi-member teams and every other rule variation use the reference.
     """
     return (
-        len(team) == 1
+        not rules.opening_switch
+        and len(team) == 1
         and len(pools) == 3
         and all(pools)
         and replace(
