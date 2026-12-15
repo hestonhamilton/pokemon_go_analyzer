@@ -1180,11 +1180,20 @@ def test_two_charged_pairs_are_screened_to_the_best_two_per_order(cache):
     )
 
 
-def test_rank_character_battles_only_screened_pairs(cache):
+def test_rank_character_battles_only_screened_pairs(cache, monkeypatch):
     _, species, moves, _ = calc_cli.load_sources(cache)
     builds = [c for c in candidates(cache) if c.species_id == "metagross"]
     pools = [[winrate.Option("target", builds[0].team[0])]] * 3
-    every = topn.two_charged_candidates(species, moves, {40.0: builds})
+    original_pairs = topn.two_charged_candidates(species, moves, {40.0: builds})
+    base = original_pairs[0]
+    item, fast, (first, second) = base.attacker
+    every = [
+        topn.Candidate(
+            base.species_id, (item, fast, (first, replace(second, id=f"EXTRA{i}"))), base.move_flags
+        )
+        for i in range(2 * topn.MOVESETS + 2)
+    ]
+    monkeypatch.setattr(topn, "two_charged_candidates", lambda *args, **kwargs: every)
     drop = max(c.key for c in every)
 
     def sampler(candidate, pools, **kwargs):
@@ -1206,8 +1215,22 @@ def test_rank_character_battles_only_screened_pairs(cache):
     # Only screened pairs reach full battles; the losing pair is dropped when a better one
     # exists for its species, and no species sends more than 2 per order (4 in all).
     assert pairs and pairs <= {c.key for c in every}
-    assert len(pairs) <= 4
-    assert drop not in pairs or len({c.key for c in every}) <= 2
+    assert len(pairs) <= 2 * topn.MOVESETS
+    assert drop not in pairs
+    kwargs = dict(
+        k=1,
+        rank="leader",
+        battle_date="2026-11-14",
+        two_charged=True,
+        pair_sampler=sampler,
+        species=species,
+        moves=moves,
+    )
+    explicit_default = topn.rank_character(builds, pools, all_pairs=False, **kwargs)
+    full = topn.rank_character(builds, pools, all_pairs=True, **kwargs)
+    assert json.dumps(ranked) == json.dumps(explicit_default)
+    full_pairs = {topn.row_key(r) for r in full[40] if len(r["charged_moves"]) == 2}
+    assert pairs < full_pairs
 
 
 def test_pair_screen_uses_the_bait_rule_and_shared_lineups(cache, monkeypatch):
