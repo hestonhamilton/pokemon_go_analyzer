@@ -138,6 +138,11 @@ def test_outputs_compact_provenance_and_every_character(characters, tmp_path, ca
         assert data["estimate_label"] == "estimate (every number)"
         for rows in data["character"]["finalists"].values():
             assert all(row["calc_rows"] for row in rows)
+            assert all(
+                {"win_rate", "wins", "battles", "mean_turns", "flags", "switch_turns", "note"}
+                <= row["opening_swap"].keys()
+                for row in rows
+            )
     overall = files["overall.json"]
     assert overall["coverage"] == overall["all"]["coverage"]
     assert overall["coverage"]["total"] == 3
@@ -603,9 +608,9 @@ def test_parallel_equals_serial_including_overall_completion(
     # Reports keep 3 metagross movesets; the site shows one main row per species per order.
     assert len(first["overall.json"]["all"]["results"]["40"]) == 4
     assert sum(size for function, size in mapped if function is _favor_by_rank) == 10
-    # Four finalist builds (three metagross movesets, kirlia) x three passes, plus four
+    # Four finalist builds (three metagross movesets, kirlia) x four passes, plus four
     # overall-only builds, all use the pool.
-    assert sum(size for function, size in mapped if function is topn.full_result) == 16
+    assert sum(size for function, size in mapped if function is topn.full_result) == 20
 
 
 def test_pause_band_params_invalidate_reuse(cache, tmp_path):

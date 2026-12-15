@@ -553,6 +553,31 @@ def rank_character(
                     "player_policy": "bait_then_best",
                 }
             )
+    if finalists:
+        by_key = {row_key(row): row for rows in levels.values() for row in rows}
+        builds = [c for c, _ in finalists]
+        rules = replace(DEFAULT_ROCKET_RULES, opening_switch=True)
+        for group, battle_fn in ((builds, battle), (pairs, two_charged_battle)):
+            if not group:
+                continue
+            swapped = full_results(
+                group,
+                pools,
+                mapper=mapper,
+                rank=rank,
+                battle_date=battle_date,
+                battle=battle_fn,
+                trial_runner=trial_runner,
+                rules=rules,
+            )
+            for candidate, result in zip(group, swapped, strict=True):
+                row = by_key[candidate.key]
+                row["opening_swap"] = {
+                    **{key: result[key] for key in ("win_rate", "wins", "battles", "flags")},
+                    **{key: result[key] for key in ("mean_turns",) if key in row},
+                    "switch_turns": era["manual_switch"],
+                    "note": "The player swaps at the opening to trigger the Rocket switch pause.",
+                }
     if pause_band and finalists:
         era_turns = era["charged"]
         turns = sorted({era_turns, *pause_band})

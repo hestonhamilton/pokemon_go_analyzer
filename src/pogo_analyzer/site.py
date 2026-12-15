@@ -1182,6 +1182,14 @@ def calc_summary(rows, grade_order):
 
 def counter_detail(row, data):
     body = '<div class="detail">'
+    swap = row.get("opening_swap")
+    if swap:
+        turns = swap.get("mean_turns")
+        time_text = seconds(turns) if turns is not None else "time not recorded"
+        body += (
+            f"<p>With an opening swap (Rocket frozen {e(swap['switch_turns'])} turns): "
+            f"{estimate(swap['win_rate'], percent=True)} win, {e(time_text)}</p>"
+        )
     band = row.get("pause_band")
     if band:
         body += (
@@ -2010,6 +2018,20 @@ def render_site(data_dir, type_icons=None, brand_assets=None, sprites=None):
         # Preserve file-specific provenance, settings, pause bands and notes in the method page.
         collect_rows(name, results, meta)
         pause_legends.append(f"<li><b>{e(name)}:</b> {pause_band_legend(meta)}</li>")
+        swap_turns = sorted(
+            {
+                row["opening_swap"]["switch_turns"]
+                for rows in meta.get("character", {}).get("finalists", {}).values()
+                for row in rows
+                if row.get("opening_swap")
+            }
+        )
+        if swap_turns:
+            lengths = ", ".join(str(turn) for turn in swap_turns)
+            pause_legends.append(
+                f"<li><b>{e(name)}:</b> The opening swap uses the 9db reading of "
+                f"{e(lengths)} turns; the cwizz1 reading is 6 turns.</li>"
+            )
         method_sections.append(
             (
                 name,

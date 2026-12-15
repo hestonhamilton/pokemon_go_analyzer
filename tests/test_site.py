@@ -919,6 +919,37 @@ def test_sensitive_tag_and_pause_details(reports, tmp_path, sensitive):
         assert "band not computed for this run" in pages["how.html"]
 
 
+def test_opening_swap_detail_and_old_reports(reports, tmp_path):
+    entry = read(reports, "manifest.json")["characters"][0]
+
+    def mutate(data):
+        for rows in data["character"]["finalists"].values():
+            for row in rows:
+                row["opening_swap"] = {"switch_turns": 7, "win_rate": 0.8, "mean_turns": 60}
+
+    change(reports, entry["file"], mutate)
+    pages = build(reports, tmp_path / "new")
+    assert (
+        "With an opening swap (Rocket frozen 7 turns): 80.0% win, ~30 s"
+        in pages[f"counters/{entry['slug']}.html"]
+    )
+    assert (
+        "The opening swap uses the 9db reading of 7 turns; the cwizz1 reading is 6 turns."
+        in pages["how.html"]
+    )
+
+    def remove(data):
+        for rows in data["character"]["finalists"].values():
+            for row in rows:
+                row.pop("opening_swap", None)
+
+    for report in read(reports, "manifest.json")["characters"]:
+        change(reports, report["file"], remove)
+    pages = build(reports, tmp_path / "old")
+    assert "With an opening swap" not in pages[f"counters/{entry['slug']}.html"]
+    assert "The opening swap uses" not in pages["how.html"]
+
+
 @pytest.mark.parametrize(
     "threshold,points",
     [(0.15, "15"), (0.125, "12.5"), (0.000125, "0.0125"), (0.333333333, "33.3333333")],
