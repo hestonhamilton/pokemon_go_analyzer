@@ -1,10 +1,10 @@
-"""Load current Rocket lineups and resolve their Pokebattler IDs."""
+"""Load current Rocket lineups."""
 
 import sys
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
-from pogo_analyzer.pokebattler import BadResponse, CacheMiss, NotFound, build_rocket_url
+from pogo_analyzer.pokebattler import BadResponse
 
 EVENT_INFO_URL = "https://raw.githubusercontent.com/WatWowMap/event-info/main/grunts/formatted.json"
 PVPOKE_GM_URL = "https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data/gamemaster.json"
@@ -13,7 +13,6 @@ PVPOKE_GM_URL = "https://raw.githubusercontent.com/pvpoke/pvpoke/master/src/data
 @dataclass
 class Encounter:
     species: str
-    candidates: list[str]
 
 
 @dataclass
@@ -21,10 +20,6 @@ class Character:
     name: str
     tier: str
     slots: list[list[Encounter]]
-
-
-def default_shield_strategy(slot):
-    return "SHIELD_0" if slot == 3 else "SHIELD_1"
 
 
 def load_lineups(client):
@@ -109,28 +104,9 @@ def load_lineups(client):
                 base = species.get(encounter["id"])
                 if base is None and not template:
                     # Dex number PvPoke doesn't list yet: keep it visible, unresolvable.
-                    pool.append(Encounter(f"dex_{encounter['id']}", []))
+                    pool.append(Encounter(f"dex_{encounter['id']}"))
                     continue
-                base_id = template or base.upper()
-                candidates = [base_id, f"{base_id}_FORM"]
-                pool.append(Encounter(template.lower() if template else base, candidates))
+                pool.append(Encounter(template.lower() if template else base))
             slots.append(pool)
         characters.append(Character(name, f"RAID_LEVEL_{level}", slots))
     return characters
-
-
-def resolve_defender(client, candidates, tier, attacker_level, **options):
-    """Return the first candidate and response that exists, or None."""
-    cache_miss = False
-    for candidate in candidates:
-        try:
-            response = client.get_json(build_rocket_url(candidate, tier, attacker_level, **options))
-        except NotFound:
-            continue
-        except CacheMiss:
-            cache_miss = True
-            continue
-        return candidate, response
-    if cache_miss:
-        raise CacheMiss(", ".join(candidates))
-    return None

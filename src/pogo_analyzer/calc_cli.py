@@ -234,7 +234,7 @@ def load_sources(cache_dir):
 
 
 def matching_characters(selector, characters):
-    # Same word/prefix matching as counters.
+    # Match whole words and prefixes.
     words = set(re.findall(r"\w+", selector.casefold()))
     found = [
         c
