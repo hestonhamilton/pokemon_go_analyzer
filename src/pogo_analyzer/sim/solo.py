@@ -59,7 +59,7 @@ def _damage_cached(
 
 
 def supports(team, pools, rules=DEFAULT_ROCKET_RULES) -> bool:
-    """Accept default solo rules plus pause and stat-stage overrides.
+    """Accept default solo rules plus opening switch, pause and stat-stage overrides.
 
     Implements the default ChargedWhenReady player and Rocket policies only.
     Callers must separately check their battle function is simulate_rocket.
@@ -71,6 +71,7 @@ def supports(team, pools, rules=DEFAULT_ROCKET_RULES) -> bool:
         and all(pools)
         and replace(
             rules,
+            opening_switch=False,
             pause_turns_override=None,
             turn_rules=replace(
                 rules.turn_rules, stat_stages=DEFAULT_ROCKET_RULES.turn_rules.stat_stages
@@ -133,7 +134,7 @@ class _Engine:
             False,
             2,
             0 if rank == "grunt" else 2,
-            0,
+            1 + self.era["manual_switch"] if rules.opening_switch and rules.pauses else 0,
             self.data["timer"]["base_turns"],
             0,
             (0, 0),
@@ -238,7 +239,12 @@ class _Engine:
             cooldown[0] = max(0, cooldown[0] - 1)
             cooldown[1] = max(0, cooldown[1] - 1)
             for i in range(2):
-                if cooldown[i] or previous_charged or (i == 1 and turn <= pause):
+                if (
+                    cooldown[i]
+                    or previous_charged
+                    or (i == 0 and self.rules.opening_switch and turn == 1)
+                    or (i == 1 and turn != 1 and turn <= pause)
+                ):
                     continue
                 # Pending charges never survive a turn under default turn rules.
                 choice = 0

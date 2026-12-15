@@ -100,7 +100,8 @@ def test_cli_k_limits_stage_two(cache, capsys, monkeypatch, k):
     for character in data["characters"]:
         for rows in character["finalists"].values():
             assert k <= len(rows) <= 2 * topn.MOVESETS * k
-    assert len(calls) == 3 * len(finalists(data))  # Era result plus two sensitivity passes.
+    # Era result, two pause-band passes and the opening-swap pass.
+    assert len(calls) == 4 * len(finalists(data))
     assert data["params"]["k"] == k
     assert data["params"]["levels"] == [40, 50]
     assert all(type(level) is float for level in data["params"]["levels"])
@@ -202,7 +203,7 @@ def test_pause_band_threshold_era_value_and_mapper(
     assert band["flags"] == sorted(
         [*(["era"] if reuse_era else []), *[f"override-{t}" for t in overrides], "unverified"]
     )
-    assert calls == [None, *overrides]
+    assert calls == [None, None, *overrides]
     # The sampled screen, the finalists' 1-on-1 table and every full pass share the mapper.
     assert mapped == [1] * (2 + len(calls))
 
@@ -275,7 +276,7 @@ def test_screen_top_k_and_moves_ties_are_deterministic(cache, monkeypatch):
     )
     # kirlia and snubbull tie exactly at the K=2 cut, so both are kept (no alphabetical cut).
     # Metagross's four movesets tie on the screen; its first MOVESETS (3) by key go forward.
-    assert len(calls) == 10
+    assert len(calls) == 20  # Each finalist runs with and without the opening swap.
     assert {key[0] for key in calls} == {"metagross", "kirlia", "snubbull"}
     assert {key[2:] for key in calls if key[0] == "metagross"} == {
         ("BULLET_PUNCH", "EARTHQUAKE"),
@@ -490,9 +491,10 @@ def test_overall_union_coverage_and_incomplete_grades(cache, capsys, monkeypatch
 
     monkeypatch.setattr(solo, "aggregate", counted)
     data = output(cache, capsys, ["--k", "1", "--level", "40"], all_characters=True)
-    # 5 finalist builds (3 metagross movesets, kirlia twice) x 3 passes, plus 7 overall-only
-    # results with no band (kirlia for the grunt, 3 metagross for each leader).
-    assert len(calls) == 22
+    # 5 finalist builds (3 metagross movesets, kirlia twice) x 4 passes (era, two band
+    # lengths, opening swap), plus 7 overall-only results with no band (kirlia for the grunt,
+    # 3 metagross for each leader).
+    assert len(calls) == 27
     coverage = data["overall"]["coverage"]
     assert coverage["characters_with_result"] == 3 and coverage["total"] == 4
     assert coverage["missing"] == [
@@ -941,7 +943,7 @@ def test_k_cut_keeps_exact_margin_ties_only(cache, monkeypatch):
         trial_runner=trial_runner,
     )
     # K=1: dd is fastest; bb and cc tie exactly on HP left and turns, so both are kept.
-    assert sorted(finalists) == ["bb", "cc", "dd"]
+    assert sorted(finalists) == ["bb", "bb", "cc", "cc", "dd", "dd"]
 
 
 def test_grid_aggregates_report_mean_hp_left_and_turns(cache):
@@ -1078,12 +1080,48 @@ def test_two_charged_ranking_and_pause_band(cache):
     assert all(len(row["charged_moves"]) == 1 for row in single[40])
     pairs = [row for row in ranked[40] if len(row["charged_moves"]) == 2]
     assert pairs and all(row["player_policy"] == "bait_then_best" for row in pairs)
+    assert all(row["opening_swap"]["switch_turns"] == 9 for row in ranked[40])
     assert all(row["pause_band"]["win_rate"]["7"] == row["win_rate"] for row in pairs)
     keys = [topn.row_key(row) for row in ranked[40]]
     assert len(keys) == len(set(keys))
     assert all(row["charged_move"] == "+".join(row["charged_moves"]) for row in pairs)
     assert all(set(row["charged_moves"]) <= row["move_flags"].keys() for row in pairs)
     assert json.loads(json.dumps(ranked))
+
+
+def test_opening_swap_preserves_original_results(cache, monkeypatch):
+    builds = candidates(cache)[:2]
+    pools = [[winrate.Option("target", builds[0].team[0])]] * 3
+    kwargs = dict(k=1, rank="grunt", battle_date="2026-11-14")
+    original = topn.full_results
+
+    actual = topn.rank_character(builds, pools, **kwargs)
+    for row in actual[40]:
+        swap = row.pop("opening_swap")
+        assert set(swap) == {
+            "win_rate",
+            "wins",
+            "battles",
+            "mean_turns",
+            "flags",
+            "switch_turns",
+            "note",
+        }
+        assert swap["switch_turns"] == 9
+
+    # Suppress just the new pass to compare every pre-existing field and row order.
+    def baseline(candidates, pools, **kw):
+        if kw.get("rules") and kw["rules"].opening_switch:
+            return original(
+                candidates, pools, **{**kw, "rules": replace(kw["rules"], opening_switch=False)}
+            )
+        return original(candidates, pools, **kw)
+
+    monkeypatch.setattr(topn, "full_results", baseline)
+    expected = topn.rank_character(builds, pools, **kwargs)
+    for row in expected[40]:
+        row.pop("opening_swap")
+    assert actual == expected
 
 
 def test_overall_excludes_two_charged(cache, capsys):

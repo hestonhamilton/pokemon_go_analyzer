@@ -3,8 +3,8 @@
 Move stat changes follow PvPoke's default, including the deterministic chance
 meter of its 1v1 battles; carrying the player's meters across Rocket slots is
 this project's model choice (PvPoke's 3v3 mode rolls instead).
-Rules(stat_stages=False) disables them. No lineup fetching, voluntary
-switches or player AI. Supplied Combatants have unmodified stats; use
+Rules(stat_stages=False) disables them. No lineup fetching, general voluntary
+switching or player AI. Supplied Combatants have unmodified stats; use
 rocket_combatant for stats.rocket_stats.
 Sources and evidence grades are also recorded in data/rocket_rules.json and
 tests/fixtures/sim/rocket_report.md. No Rocket-only acceptance targets exist.
@@ -64,9 +64,10 @@ class RocketRules:
     turn_rules: Rules = PVPOKE_RULES
     # Sensitivity only: replace charged/faint pauses, keeping manual switch unchanged.
     pause_turns_override: int | None = None
+    opening_switch: bool = False
 
     def __post_init__(self):
-        for name in ("pauses", "era_turn_rules", "rocket_shields", "timer"):
+        for name in ("pauses", "opening_switch", "era_turn_rules", "rocket_shields", "timer"):
             if not isinstance(getattr(self, name), bool):
                 raise ValueError(f"{name} must be boolean")
         if self.pause_reading not in ("9db", "cwizz1"):
@@ -180,7 +181,7 @@ class RocketResult:
     timeline: tuple[RocketTurn, ...]
     battle_date: str | None
     era: str
-    pause_lengths: tuple[int, int, int]  # Charge, faint, unused manual switch.
+    pause_lengths: tuple[int, int, int]  # Charge, faint, manual switch.
     pause_trigger: str
     faint_trigger: str
     player_shield_policy: str
@@ -281,7 +282,7 @@ class _RocketBattle(_BattleHooks):
         self.lengths = tuple(reading[k] for k in ("charged", "faint", "manual_switch"))
         if rules.pause_turns_override is not None:
             self.lengths = (rules.pause_turns_override, rules.pause_turns_override, self.lengths[2])
-        self.pause_through = 0
+        self.pause_through = 1 + self.lengths[2] if rules.opening_switch and rules.pauses else 0
         self.deadline = data["timer"]["base_turns"] if rules.timer else None
         self.per_charge = data["timer"]["per_charged_turns"]
         self.timeline: list[RocketTurn] = []
@@ -292,7 +293,9 @@ class _RocketBattle(_BattleHooks):
 
     def allow_input(self, actor, turn):
         # Interpretation: an existing action still resolves while inputs pause.
-        return actor == 0 or turn > self.pause_through
+        if actor == 0:
+            return not (self.rules.opening_switch and turn == 1)
+        return turn == 1 or turn > self.pause_through
 
     def damage(self, actor, move, result, shielded):
         if actor == 1 and move.energy and not shielded:
@@ -452,6 +455,23 @@ def simulate_rocket(
         "A final knockout takes precedence over timeout on the same turn. "
         "Equal timeout scores draw.",
     ]
+    if rules.opening_switch:
+        reading = era if rules.pause_reading == "9db" else data["cwizz1"]
+        source = data["source"] if rules.pause_reading == "9db" else data["cwizz1"]["source"]
+        evidence.append(
+            Evidence(
+                "k",
+                reading["grades"]["manual_switch"],
+                f"opening_switch:manual_switch:{rules.pause_reading}",
+                source,
+            )
+        )
+        interpretations.append(
+            "The opening swap consumes the player's first turn while the Rocket may act; "
+            "when pauses are enabled it blocks Rocket inputs on turns 2 through 1 + the "
+            "manual_switch length, unaffected by the pause override. The throwaway lead "
+            "never returns and is excluded from timeout HP scores."
+        )
     if rules.pauses and rules.pause_turns_override is not None:
         evidence.append(
             Evidence(
