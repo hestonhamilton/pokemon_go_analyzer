@@ -469,6 +469,7 @@ def rank_character(
     pause_threshold=PAUSE_BAND_THRESHOLD,
     two_charged=False,
     pair_sampler=None,
+    all_pairs=False,
     species=None,
     moves=None,
     exclude_elite_legacy=False,
@@ -520,9 +521,15 @@ def rank_character(
         pairs = two_charged_candidates(
             species, moves, grouped, exclude_elite_legacy=exclude_elite_legacy
         )
-        pairs = screen_pairs(
-            pairs, pools, rank=rank, battle_date=battle_date, sampler=pair_sampler, mapper=mapper
-        )
+        if not all_pairs:
+            pairs = screen_pairs(
+                pairs,
+                pools,
+                rank=rank,
+                battle_date=battle_date,
+                sampler=pair_sampler,
+                mapper=mapper,
+            )
         pair_rows = full_results(
             pairs,
             pools,

@@ -5,6 +5,8 @@ import sys
 from pathlib import Path
 
 from pogo_analyzer.calc_cli import add_parser, main_calc
+from pogo_analyzer.drift import add_parser as add_drift_parser
+from pogo_analyzer.drift import main_drift
 from pogo_analyzer.lineups import load_lineups
 from pogo_analyzer.pokebattler import (
     BadResponse,
@@ -43,6 +45,7 @@ def parser():
     add_sim_parser(commands)
     add_topn_parser(commands)
     add_precompute_parser(commands)
+    add_drift_parser(commands)
     add_site_parser(commands)
     lineup = commands.add_parser("lineups")
     lineup.add_argument("--cache-dir", type=Path, default=Path(".cache/pokebattler"))
@@ -63,13 +66,14 @@ def stopped(exc, requests):
 def main(argv=None):
     arg_parser = parser()
     args = arg_parser.parse_args(argv)
-    if args.command in ("calc", "sim", "topn", "precompute", "site", "site-sprites"):
+    if args.command in ("calc", "sim", "topn", "precompute", "drift", "site", "site-sprites"):
         try:
             return {
                 "calc": main_calc,
                 "sim": main_sim,
                 "topn": main_topn,
                 "precompute": main_precompute,
+                "drift": main_drift,
                 "site": main_site,
                 "site-sprites": main_site_sprites,
             }[args.command](args, arg_parser)

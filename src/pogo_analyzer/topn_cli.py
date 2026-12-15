@@ -44,6 +44,11 @@ def add_options(sub):
     )
     sub.add_argument("--candidates", help="Comma-separated PvPoke species IDs or names")
     sub.add_argument("--exclude-elite-legacy", action="store_true")
+    sub.add_argument(
+        "--all-pairs",
+        action="store_true",
+        help="Battle every two-charged pair in full (drift check; slow)",
+    )
     sub.add_argument("--rcpm-table", choices=calc.TABLES, default="dec-2025")
     sub.add_argument("--fixtures-dir", type=Path, default=DEFAULT_FIXTURES)
     sub.add_argument("--cache-dir", type=Path, default=Path(".cache/pokebattler"))
@@ -233,6 +238,8 @@ def prepare_output(args):
         "skipped": skipped,
         "characters": reports,
     }
+    if args.all_pairs:
+        data["params"]["all_pairs"] = True
     return data, planned, candidates
 
 
@@ -279,6 +286,7 @@ def rank_report(
         ),
         pool_complete=context["pool_complete"],
         two_charged=context["rank"] != "grunt",
+        all_pairs=args.all_pairs,
         species=species,
         moves=moves,
         exclude_elite_legacy=args.exclude_elite_legacy,
