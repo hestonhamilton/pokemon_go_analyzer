@@ -83,3 +83,17 @@ def test_command(tmp_path, capsys):
     )
     assert not json.loads(out.read_text())["drift"]
     assert "drift: none" in capsys.readouterr().err
+
+
+def test_trim_keeps_result():
+    left = report()
+    for i, row in enumerate(left["character"]["finalists"]["40"]):
+        row["lineups"] = ["heavy"] * 3
+        row["win_rate"] = 1.0 - i / 100
+    extra = dict(left["character"]["finalists"]["40"][5], charged_moves=["CHARGE", "X"])
+    left["character"]["finalists"]["40"].append(extra)
+    right = copy.deepcopy(left)
+    right["character"]["finalists"]["40"].reverse()
+    trimmed = drift._trim(left)
+    assert all("lineups" not in r for r in trimmed["character"]["finalists"]["40"])
+    assert compare(trimmed, drift._trim(right)) == compare(left, right)

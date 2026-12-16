@@ -31,8 +31,35 @@ def _load(directory):
             raise ValueError(f"duplicate character {name} in {directory}")
         if not isinstance(character["finalists"], dict):
             raise ValueError(f"invalid finalists in {path}")
-        reports[name] = report
+        reports[name] = _trim(report)
     return reports, sources
+
+
+# What site.ordered and _compare_list read; the rest of a row (lineups, evidence) is dropped.
+ROW_FIELDS = (
+    "speciesId",
+    "fast_move",
+    "charged_move",
+    "charged_moves",
+    "win_rate",
+    "mean_turns",
+    "mean_player_hp_fraction_left",
+)
+
+
+def _trim(report):
+    """Keep provenance and only the species a top 20 can show; drop the rest to save memory."""
+    finalists = {}
+    for level, rows in report["character"]["finalists"].items():
+        kept = {r["speciesId"] for order, _ in site.ORDERS for r in site.ordered(rows, order)[:20]}
+        finalists[level] = [
+            {k: r[k] for k in ROW_FIELDS if k in r} for r in rows if r["speciesId"] in kept
+        ]
+    return {
+        "battle_date": report["battle_date"],
+        "era": report["era"],
+        "character": {"name": report["character"]["name"], "finalists": finalists},
+    }
 
 
 def _compare_list(screened, full):
