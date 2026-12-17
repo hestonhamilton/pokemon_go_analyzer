@@ -71,8 +71,7 @@
 # - linear.api_key  → use LINEAR_API_KEY env var instead
 # - github.token    → use GITHUB_TOKEN env var instead
 
-sync:
-    remote: "git+ssh://git@github.com/hestonhamilton/pokemon_go_analyzer.git"
+# sync.remote stays unset: this repo is public, and a board pushed here would be public too.
 dolt:
     auto-commit: "on"
     host: 127.0.0.1
