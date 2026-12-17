@@ -1,4 +1,4 @@
-# Dependabot version updates (modelled on sillysnippets' researched config). Alerts and
+# Dependabot version updates (modelled on a researched config). Alerts and
 # security updates are repository SETTINGS, switched on by the repo-bootstrap script.
 # Majors match no group, so each major arrives as its own PR.
 version: 2
