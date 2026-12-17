@@ -72,6 +72,8 @@
 # - github.token    → use GITHUB_TOKEN env var instead
 
 # sync.remote stays unset: this repo is public, and a board pushed here would be public too.
+# The board syncs to a private repo. Its address goes in the gitignored .beads/.env, as BD_SYNC_REMOTE.
+sync.remote-ref: "refs/dolt/pgo"
 dolt:
     auto-commit: "on"
     host: 127.0.0.1
