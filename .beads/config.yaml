@@ -74,9 +74,9 @@
 # sync.remote stays unset: this repo is public, and a board pushed here would be public too.
 # The board syncs to a private repo. Its address goes in the gitignored .beads/.env, as BD_SYNC_REMOTE.
 sync.remote-ref: "refs/dolt/pgo"
+# The board is on a private Dolt server. Its address goes in the gitignored
+# .beads/config.local.yaml (dolt.host, dolt.port): this repo is public.
 dolt:
     auto-commit: "on"
-    host: 127.0.0.1
-    port: 3320
 export:
     auto: false
